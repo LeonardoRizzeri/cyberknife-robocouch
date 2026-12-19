@@ -1,27 +1,36 @@
 # CyberKnife and RoboCouch motion simulation
 
-Medical robotics group project · University of Padua · Group 26
+University of Padua · Medical Robotics · Group 26
 
-The MATLAB simulation coordinates a treatment arm and a moving couch. The goal is to preserve the geometric relationship between the beam and a target attached to the couch during motion.
+The simulation moves a robotic couch and computes how a six-axis arm must move to keep its beam pointed at a target attached to the couch. It models rigid-body motion, without radiation dose or clinical validation.
 
-## Walkthrough
+[Watch the approach](results/Video_Robocouch_CyberKnife.mp4) · [Watch target tracking](results/videoFollow_cyber_to_couch.mp4)
 
-- Load Denavit–Hartenberg parameters and link geometry for both mechanisms.
-- Compute the couch pose and express the target in world coordinates.
-- Construct the desired tool orientation and offset, solve the arm inverse kinematics and plan the approach through an intermediate pose.
-- Inspect joint trajectories and animate target tracking while the couch moves.
+## Motion and geometry
 
-## Reproducing the simulation
+1. **Position the couch.** The couch base defines the world frame. The arm base sits 6,500 mm along the world x-axis. A cubic time law brings the couch to its final joint configuration in two seconds with zero endpoint velocities.
+2. **Approach the target.** The target is at (0, 1600, 100) mm in couch frame 6. The desired tool pose uses a beam distance of 800 mm, azimuth of 0° and elevation of 45°. The arm passes through a waypoint before reaching that pose.
+3. **Track the moving couch.** At each step, the script transforms the desired tool pose from the couch frame to the world frame and solves the arm inverse kinematics again.
 
-This repository contains the main simulation script. It requires the original project assets Cyber.mat and Couch.mat in the working directory and the following MATLAB helpers on the path.
+## Run in MATLAB
 
-| Purpose | Functions |
+Place your authorized copies of Cyber.mat and Couch.mat beside main.m. The course geometry files are excluded from this public repository.
+
+Open this directory as the MATLAB working folder and run `main`. Use a MATLAB installation with graphics, exportgraphics and MPEG-4 VideoWriter support. The script clears the workspace, closes figures and writes two videos and two joint plots to the working folder. The original outputs below are stored separately under `results/`.
+
+| File | Role |
 | --- | --- |
-| Direct kinematics | fwdkinCyber, fwdkinCouch |
-| Inverse kinematics | invkinCyber |
-| Homogeneous transformations | transP, transY, transZ |
-| Frame rendering | disframe |
+| main.m | Final group script, originally main_gruppo26.m |
+| fwdkinCouch.m, fwdkinCyber.m | Forward kinematics and link frames |
+| invkinCyber.m, invT.m | Arm inverse kinematics and rigid transform inversion |
+| transDH.m, transP.m, transX.m, transY.m, transZ.m | Modified DH transforms, translation and rotation |
+| disframe.m, Raggio.m | Reference frames and beam rendering |
+| transC.m, transE.m | Additional rotation conventions supplied with the project |
 
-Run main from the repository root in MATLAB with graphics and MPEG-4 VideoWriter support. Distances are in millimetres and angles in degrees. The script draws the robots and joint plots and writes approach and tracking videos. Use a clean working directory to avoid overwriting earlier exports.
+## Joint trajectories
 
-The external helpers and geometry are not bundled. This academic simulation is not validated for clinical planning or robot control.
+The first couch joint is prismatic (mm). The remaining couch joints and all six arm joints are revolute (degrees).
+
+![RoboCouch joint trajectories](results/Grafici_Andamento_Giunti_Couch.jpg)
+
+![CyberKnife joint trajectories](results/Grafici_Andamento_Giunti_Cyber.jpg)

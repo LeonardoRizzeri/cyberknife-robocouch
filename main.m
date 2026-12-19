@@ -2,11 +2,11 @@ clc
 clear all
 close all
 
-%% importazione dati robot
+%% Importazione dati robot
 Cyber = load("Cyber.mat");
 Couch = load("Couch.mat");
 
-%% dati robot CyberKnife - parametri DH ai [mm]
+%% Estrazione dei parametri del Cyberknife - parametri DH ai [mm]
 paramsCyber.a0=Cyber.dati.ai(1);
 paramsCyber.a1=Cyber.dati.ai(2);
 paramsCyber.a2=Cyber.dati.ai(3);
@@ -30,7 +30,7 @@ paramsCyber.alpha3=Cyber.dati.alphai(4);
 paramsCyber.alpha4=Cyber.dati.alphai(5);
 paramsCyber.alpha5=Cyber.dati.alphai(6);
 
-%% dati robot RoboCouch - parametri DH ai [mm]
+%% Estrazione dei dati del robot RoboCouch - parametri DH ai [mm]
 paramsCouch.a0=Couch.dati.ai(1);
 paramsCouch.a1=Couch.dati.ai(2);
 paramsCouch.a2=Couch.dati.ai(3);
@@ -54,13 +54,18 @@ paramsCouch.alpha3=Couch.dati.alphai(4);
 paramsCouch.alpha4=Couch.dati.alphai(5);
 paramsCouch.alpha5=Couch.dati.alphai(6);
 
-% posizione utensile rispetto alla flangia
+% Posizione utensile rispetto alla flangia
 paramsCyber.Ttn = Cyber.dati.Ttn;
-% posizione basi robot rispetto a world (disegno)
+
+% Posizione basi robot rispetto a world (disegno)
+% si assume il RoboCouch come riferimento, mentre il Cyberknife è posizionato a 6500 mm 
+%lungo l'asse x del sistema world
 paramsCouch.T0w = eye(4);
 paramsCyber.T0w = transP(6500,0,0);
 
-%% punti iniziale e finale del Couch
+
+%% Configurazioni iniziale e finale del RoboCouch
+% pianificazione del movimento nello spazio dei giunti
 q_couch_ini = [0,0,0,0,90,90];
 q_couch_fin = [100,0,90,-90,90,90];
 T = 2;                 %[s] durata del movimento
@@ -68,49 +73,50 @@ dt = 1/30;             %[s] step della simulazione
 t = 0:dt:T;
 N = length(t);
 
-% legge adimensionale normalizzata sigma
-tau = t/T;
+% Legge adimensionale normalizzata sigma
+tau = t/T; % tau varia tra 0 e 1 nell'intervallo temporale considerato
 sigma = 3*tau.^2 - 2*tau.^3;
 
-% traiettoria dei giunti
+% Traiettoria dei giunti
 Q_couch = q_couch_ini(:)+ (q_couch_fin(:)-q_couch_ini(:))*sigma;
 
-%% target e terna utensile Cyber
+%% Target e terna utensile Cyber
 m_couch = fwdkinCouch(q_couch_fin,paramsCouch);
 
-% target nel sistema del lettino
+% Target nel sistema del lettino
  Ptarget6 = [0; 1600; 100; 1];
  Ptargetw = m_couch.T6w * Ptarget6;
 
-% direzione e distanza del fascio
- azimut = 0;           %[gradi]
-elevazione = 45;      %[gradi]
+% Definizione di direzione e distanza del fascio
+ azimut = 0;           %[°]
+elevazione = 45;      %[°]
 distanza = 800;       %[mm]
 
-% terna utensile rispetto al lettino
+% Terna utensile rispetto al lettino
 Torient = transZ(azimut) * transY(-90-elevazione);
 Tt6_des = transP(Ptarget6(1),Ptarget6(2),Ptarget6(3)) * Torient * transP(0,0,-distanza);
 
-% terna utensile finale e punto di via
-Ttw_des = m_couch.T6w * Tt6_des;
-Ttw_via = Ttw_des * transP(0,0,-200);
+% Terna utensile finale e punto di via
+Ttw_des = m_couch.T6w * Tt6_des; % posa finale dell'utensile desiderata
+Ttw_via = Ttw_des * transP(0,0,-200); % punto di passaggio intermedio 
 
-angoloIniziale = 30; %[gradi]
+angoloIniziale = 30; %[°]
 
-% terna utensile iniziale
+% Terna utensile iniziale
 Ttw_ini = Ttw_des * transP(1000,0,-200) * transY(angoloIniziale);
 
-%% cinematica inversa Cyber
+%% Cinematica inversa Cyber
 
-% configurazione robot
+% Configurazione cinematica del robot
 conf.righty = 0;
 conf.below = 0;
 conf.flip = 1;
+% i parametri definiti sopra consentono di selezionare una specifica soluzione tra le possibili configurazioni
 
-% punto robot finale
+% Punto robot finale
 q_des = invkinCyber(Ttw_des,paramsCyber,conf);
 
-% punto robot iniziale
+% Punto robot iniziale
 q_cyber_ini = invkinCyber(Ttw_ini,paramsCyber,conf);
 m_cyber = fwdkinCyber(q_cyber_ini,paramsCyber);
 
@@ -118,14 +124,14 @@ m_cyber = fwdkinCyber(q_cyber_ini,paramsCyber);
 
 
 
-%% disegno
+%% Disegno
 
 L = 80; %[mm]
 
-% creazione figura
+% Creazione figura e impostazione dei parametri di visualizzazione
 hf = figure(1);
 clf
-% inizializzazione video
+% Inizializzazione video
 
  video = VideoWriter('Video_Robocouch_CyberKnife','MPEG-4');
  video.FrameRate = 30; %[fps]
@@ -137,19 +143,22 @@ hf.Name = 'NOTAZIONE DH CyberKnife e RoboCouch';
 hf.NumberTitle = 'off';
 hf.Color = 'w';
 
-% assi
+% Assi
 axis equal
 view(30,20)
 grid on
 rotate3d on
-scala=9000;
+scala=10000;
 xlabel 'x[mm]'
 ylabel 'y[mm]'
 zlabel 'z[mm]'
-xlim(scala*[-0.3 1])
-ylim(scala*[-0.3 0.5])
-zlim(scala*[-0.3 0.5])
-%% simulazione moto Couch
+xlim(scala*[-0.2 0.9])
+ylim(scala*[-0.35 0.2])
+zlim(scala*[-0.1 0.3])
+
+%% Simulazione temporale del movimento del RoboCouch
+% Ad ogni istante viene selezionata la configurazione articolare corrispondente e viene calcolata la 
+% cinematica diretta del lettino 
 for i = 1:N
 
 
@@ -158,8 +167,8 @@ for i = 1:N
     m_couch = fwdkinCouch(q_couch,paramsCouch);
 
 
-    % target nel sistema world
-    Ptargetw = m_couch.T6w * Ptarget6;
+    % target nel sistema world 
+    Ptargetw = m_couch.T6w * Ptarget6; % in funzione della configurazione corrente del RoboCouch
 
     
     % azzeramento disegno
@@ -167,7 +176,7 @@ for i = 1:N
     hold on
 
 
-% linee modello
+% Linee modello
 
 line(m_cyber.Pw(1,:),m_cyber.Pw(2,:),m_cyber.Pw(3,:), ...
     'linestyle','--','color','b','linewidth',1)
@@ -177,7 +186,8 @@ line(m_couch.Pw(1,:),m_couch.Pw(2,:),m_couch.Pw(3,:), ...
 % segmento utensile-target
 %line([Ttw_des(1,4),Ptargetw(1)],[Ttw_des(2,4),Ptargetw(2)], [Ttw_des(3,4),Ptargetw(3)],  'Color','m','LineWidth',2);
 
-%% terne di riferimento Cyber
+%% Terne di riferimento Cyber
+% vengono rappresentate la terna world, la base robot, le terne associate ai giunti e la terna utensile:
 
 disframe(eye(4),2*L,'o')          % disegno
 disframe(paramsCyber.T0w,L,'s')  % base robot
@@ -189,9 +199,10 @@ disframe(m_cyber.T5w,L)
 disframe(m_cyber.T6w,L)
 Raggio(m_cyber.Ttw,50*L,'.')       % utensile
 
-disframe(Ttw_des,150,'*');
+disframe(m_cyber.Ttw,150,'*');
 
-%% terne di riferimento Couch
+%% Terne di riferimento Couch
+% vengono rappresentate la base robot, le terne associate ai giunti e la terna finale solidale al lettino:
 
 disframe(paramsCouch.T0w,L,'s')  % base robot
 disframe(m_couch.T1w,L)
@@ -201,7 +212,7 @@ disframe(m_couch.T4w,L)
 disframe(m_couch.T5w,L)
 disframe(m_couch.T6w,L,'*')       % lettino
 
-%% superfici CyberKnife
+%% Rappresentazione tridimensionale delle superfici del CyberKnife
 
 % base robot
 Pb0_cyber = Cyber.base.P;
@@ -252,7 +263,7 @@ patch('vertices',Ptw_cyber(1:3,:)','faces',Cyber.tool.faces, ...
     'facecolor',0.95*[1 0.41 0.16],'facealpha',0.8, ...
     'edgecolor','none')
 
-%% superfici RoboCouch
+%% Rappresentazione tridimensionale delle superfici del RoboCouch
 
 % base robot
 Pb0_couch = Couch.base.P;
@@ -332,33 +343,39 @@ text(Ttw_via(1,4),Ttw_via(2,4),Ttw_via(3,4)+160, ...
      writeVideo(video,IM.cdata)
 
 end
-%% pianificazione del moto Cyber nello spazio operativo
+
+%% Pianificazione del moto del Cyberknife nello spazio operativo
 % punto robot Couch
 m_couch = fwdkinCouch(q_couch_fin,paramsCouch);
-Ptargetw = m_couch.T6w * Ptarget6;
+Ptargetw = m_couch.T6w * Ptarget6; % posizione del target nel sistema di riferimento globale
 
-% punti del percorso nel sistema world
-P1 = Ttw_ini(1:3,4);
-P2 = Ttw_via(1:3,4);
-P3 = Ttw_des(1:3,4);
+% Punti del percorso nel sistema world
+P1 = Ttw_ini(1:3,4); % posizione iniziale
+P2 = Ttw_via(1:3,4); % via-point
+P3 = Ttw_des(1:3,4); % posizione finale in corrispondenza del target
 
-P = [P1 P2 P3];
+P = [P1 P2 P3]; % organizzazione dei punti in una matrice
 
-% orientamento utensile finale
+% Orientamento utensile finale desiderato
 R = Ttw_des(1:3,1:3);
 
-% vettore dei tempi e legge adimensionale sigma
+% Definizione della durata di ciascun tratto e del passo temporale usato per la simulazione
 T = 1;                  %[s]
 tCyber = 0:dt:T;
 tauCyber = tCyber/T;
 sigmaCyber = 3*tauCyber.^2 - 2*tauCyber.^3;
 
-% traiettorie dei giunti e percorso utensile
-Q_cyber = [];
-tempoCyber = [];
-Ptraiettoria = [];
+% Traiettorie dei giunti e percorso utensile
+Q_cyber = []; % configurazioni articolari del Cyber
+tempoCyber = []; % tempi relativi a ciascuna configurazione
+Ptraiettoria = []; % traiettoria cartesiana percorsa dall'utensile
 
-%% simulazione moto Cyber
+%% Simulazione moto Cyber
+% suddivisione del percorso in due tratti
+% 1 - dalla posa iniziale al via-point
+% 2 - dal via-point alla posa finale
+% per ciascun tratto si procede a calcolare la traiettoria cartesiana dell'utensile
+% mediante interpolazione cubica tra i punti estremi
 for tratto = 1:2
 
     Pi = P(:,tratto);
@@ -366,10 +383,10 @@ for tratto = 1:2
 
     for k = 1:length(tCyber)
 
-        % posizione cartesiana terna utensile
-        posizione = Pi + (Pf-Pi)*sigmaCyber(k);
+        % posizione cartesiana della terna utensile
+        posizione = Pi + (Pf-Pi)*sigmaCyber(k); % legge cubica di interpolazione
 
-         % orientamento utensile
+         % definizione dell'orientamento utensile
          if tratto == 1
          % rotazione su y utensile nel primo tratto
         angolo = angoloIniziale*(1-sigmaCyber(k));
@@ -380,12 +397,14 @@ for tratto = 1:2
     
 Trot = transY(angolo);
 
-% terna utensile
+% Terna utensile
 Ttw = eye(4);
 Ttw(1:3,1:3) = R * Trot(1:3,1:3);
 Ttw(1:3,4) = posizione;
 
-        % cinematica inversa e diretta di posizione
+        % Cinematica inversa e diretta di posizione
+        % calcolo della configurazione articolare del Cyber corrispondente alla 
+        % posa cartesiana desiderata dell'utensile: 
         q_cyber = invkinCyber(Ttw,paramsCyber,conf);
         m_cyber = fwdkinCyber(q_cyber,paramsCyber);
 
@@ -406,9 +425,9 @@ line(m_cyber.Pw(1,:),m_cyber.Pw(2,:),m_cyber.Pw(3,:), ...
 line(m_couch.Pw(1,:),m_couch.Pw(2,:),m_couch.Pw(3,:), ...
     'linestyle','--','color','r','linewidth',1)
 % segmento utensile-target
-line([Ttw_des(1,4),Ptargetw(1)],[Ttw_des(2,4),Ptargetw(2)], [Ttw_des(3,4),Ptargetw(3)],  'Color','m','LineWidth',2);
+%line([Ttw_des(1,4),Ptargetw(1)],[Ttw_des(2,4),Ptargetw(2)], [Ttw_des(3,4),Ptargetw(3)],  'Color','m','LineWidth',2);
 
-%% terne di riferimento Cyber
+%% Terne di riferimento Cyber
 
 disframe(eye(4),2*L,'o')          % disegno
 disframe(paramsCyber.T0w,L,'s')  % base robot
@@ -420,9 +439,9 @@ disframe(m_cyber.T5w,L)
 disframe(m_cyber.T6w,L)
 Raggio(m_cyber.Ttw,50*L,'.')       % utensile
 
-disframe(Ttw_des,150,'*');
+disframe(m_cyber.Ttw,150,'*');
 
-%% terne di riferimento Couch
+%% Terne di riferimento Couch
 
 disframe(paramsCouch.T0w,L,'s')  % base robot
 disframe(m_couch.T1w,L)
@@ -432,7 +451,7 @@ disframe(m_couch.T4w,L)
 disframe(m_couch.T5w,L)
 disframe(m_couch.T6w,L,'*')       % lettino
 
-%% superfici CyberKnife
+%% Superfici CyberKnife
 
 % base robot
 Pb0_cyber = Cyber.base.P;
@@ -483,7 +502,7 @@ patch('vertices',Ptw_cyber(1:3,:)','faces',Cyber.tool.faces, ...
     'facecolor',0.95*[1 0.41 0.16],'facealpha',0.8, ...
     'edgecolor','none')
 
-%% superfici RoboCouch
+%% Superfici RoboCouch
 
 % base robot
 Pb0_couch = Couch.base.P;
@@ -560,7 +579,7 @@ end
  %chiusura video
  video.close
 
-%% grafici dei giunti Couch
+%% Grafici dei giunti Couch
 
 figure(2)
 clf
@@ -582,8 +601,9 @@ for j = 1:6
     title(sprintf('Giunto %d Couch',j))
 
 end
+exportgraphics(gcf,'Grafici_Andamento_Giunti_Couch.jpg')
 
-%% grafici dei giunti Cyber
+%% Grafici dei giunti Cyber
 
 figure(3)
 clf
@@ -598,35 +618,39 @@ for j = 1:6
     title(sprintf('Giunto %d Cyber',j))
 
 end
+exportgraphics(gcf,'Grafici_Andamento_Giunti_Cyber.jpg')
 
 
-%% inseguimento del target
+%% Inseguimento del target
+% simulazione di un ulteriore moto del RoboCouch, a partire dalla configurazione finale 
+% raggiunta nella fase precedente - pianificazione nello spazio dei giunti punto-punto 
 
 % punti iniziale e finale del Couch
 q_follow_ini = q_couch_fin;
 q_follow_fin = q_follow_ini + [150,30,0,0,0,0]; % spostamento dei primi due giunti
 
-% pianificazione P-P ai giunti
+% Pianificazione P-P ai giunti
 Tfollow = 3;                 %[s]
 tFollow = 0:dt:Tfollow;
 Nfollow = length(tFollow);
 
-% legge adimensionale normalizzata sigma
+% Legge adimensionale normalizzata sigma
 tauFollow = tFollow/Tfollow;
 sigmaFollow = 3*tauFollow.^2 - 2*tauFollow.^3;
 
-% traiettoria dei giunti Couch
+% Traiettoria dei giunti Couch
 Q_couch_follow = q_follow_ini(:) ...
     + (q_follow_fin(:)-q_follow_ini(:))*sigmaFollow;
 
 Q_cyber_follow = zeros(6,Nfollow);
 
-% creazione figura
+% Creazione figura
 
 L = 80; %[mm]
 
 hfFollow = figure(4);
-% inizializzazione video
+
+% Inizializzazione video
 
 video = VideoWriter('videoFollow_cyber_to_couch','MPEG-4');
 video.FrameRate = 30; %[fps]
@@ -657,7 +681,7 @@ xlim([-500 7500])
 ylim([-2500 2500])
 zlim([-500 3500])
 
-% simulazione
+% Simulazione
 
 for i = 1:Nfollow
 
