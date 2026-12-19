@@ -14,9 +14,24 @@ The simulation moves a robotic couch and computes how a six-axis arm must move t
 
 ## Run in MATLAB
 
-Place your authorized copies of Cyber.mat and Couch.mat beside main.m. The course geometry files are excluded from this public repository.
+Place your authorized copies of Cyber.mat and Couch.mat beside main.m. The course geometry files are excluded from the public repository.
 
 Open this directory as the MATLAB working folder and run `main`. Use a MATLAB installation with graphics, exportgraphics and MPEG-4 VideoWriter support. The script clears the workspace, closes figures and writes two videos and two joint plots to the working folder. The original outputs below are stored separately under `results/`.
+
+```matlab
+main
+verify_tracking
+```
+
+## Reproducibility checks
+
+[verify_tracking.m](verify_tracking.m) uses the simulated joint angles left by `main`. It checks the arm's initial pose, both samples at the waypoint and the final approach pose. During tracking, it computes the arm and couch poses independently from forward kinematics, then compares the point 800 mm along the tool axis with the target on the couch.
+
+On MATLAB R2025b the maximum residual across 91 tracking samples was below 1e-9 mm. This is a numerical consistency check of the rigid-body model. It says nothing about the positioning accuracy of a physical device.
+
+The check also reads both exported plots and decodes each video at 30 fps. The first clip contains 61 couch frames and 62 approach frames, including the shared waypoint in both segments. The second contains 91 tracking frames. The expected counts apply to the supplied time steps and durations.
+
+## Source files
 
 | File | Role |
 | --- | --- |
